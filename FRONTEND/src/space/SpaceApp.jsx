@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollToPlugin } from "gsap/ScrollToPlugin";
 import Nav from "../components/Nav";
@@ -10,6 +10,7 @@ import LockControls from "./LockControls";
 import CardPortals from "./CardPortals";
 import WarpOverlay from "./WarpOverlay";
 import ContactFinale from "./ContactFinale";
+import IntroVideo from "./IntroVideo";
 import { journey, startJourney, stations, ramp, unlockCard, STRETCH, BLACKOUT, CONTACT, TOTAL_SCREENS, scrollYFor } from "./journey";
 
 gsap.registerPlugin(ScrollToPlugin);
@@ -41,6 +42,14 @@ function flyTo(hash) {
 
 export default function SpaceApp({ onOpenResume }) {
   const whiteRef = useRef(null);
+  const tlRef = useRef(null);
+  // The Blender keyhole intro plays first (once per session) and ends on
+  // white; the white → sun → hero opening starts when it's done.
+  const [showVideo, setShowVideo] = useState(() => sessionStorage.getItem("intro-played") !== "1");
+  const onVideoDone = useCallback(() => {
+    setShowVideo(false);
+    tlRef.current?.play();
+  }, []);
 
   useLayoutEffect(() => {
     // The flight always starts from the top so the opening shot plays.
@@ -63,10 +72,12 @@ export default function SpaceApp({ onOpenResume }) {
     // Blender intro), which is revealed to be the camera staring into a
     // star. The white fades, then the camera pans over to the hero.
     journey.intro = 0;
-    const tl = gsap.timeline({ delay: 0.4 });
+    const tl = gsap.timeline({ delay: 0.4, paused: true });
+    tlRef.current = tl;
     tl.to(whiteRef.current, { opacity: 0, duration: 2.2, ease: "power1.inOut" }, 0)
       .set(whiteRef.current, { display: "none" })
       .to(journey, { intro: 1, duration: 3.4, ease: "power2.inOut" }, 1.1);
+    if (sessionStorage.getItem("intro-played") === "1") tl.play();
 
     // Past the point of no return the screen goes fully black, nav included;
     // the nav comes back with the contact section.
@@ -106,6 +117,7 @@ export default function SpaceApp({ onOpenResume }) {
       <WarpOverlay />
       <ContactFinale onOpenResume={onOpenResume} />
       <div ref={whiteRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[100] bg-white" />
+      {showVideo && <IntroVideo onDone={onVideoDone} />}
     </>
   );
 }

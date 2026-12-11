@@ -3,7 +3,8 @@ import { useEffect, useRef } from "react";
 // The Blender keyhole intro (public/intro). It ends on pure white, which
 // hands off to SpaceApp's white screen → the camera staring into the sun.
 // Plays once per browser session; onDone fires when it ends, fails, or is
-// skipped, and is what starts the rest of the opening.
+// skipped, and is what starts the rest of the opening. Check
+// sessionStorage "intro-played" === "1" to skip mounting it.
 
 function pickVideo() {
   const w = window.innerWidth;
@@ -12,7 +13,7 @@ function pickVideo() {
   return w / h < 1.5 ? "tablet_landscape_2048x1536" : "desktop_1920x1080";
 }
 
-export const introAlreadyPlayed = () => sessionStorage.getItem("intro-played") === "1";
+
 
 export default function IntroVideo({ onDone }) {
   const rootRef = useRef(null);

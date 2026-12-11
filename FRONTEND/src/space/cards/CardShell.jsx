@@ -1,11 +1,10 @@
 import { stations } from "../journey";
-import { DESIGN, CARD_ZOOM } from "../cardLayout";
+import { DESIGN } from "../cardLayout";
 
 // The toon panel every station card shares: a fixed-size dark panel tinted
 // with the planet's shade, a thick border in the planet's light color and a
 // hard offset "sticker" shadow in its base color. Content must fit (no
-// scrolling). It's laid out at DESIGN size and zoomed up so the 3D-scaled
-// HTML stays crisp. Elements marked data-pop get the entrance flourish
+// scrolling) at its DESIGN size. Elements marked data-pop get the entrance flourish
 // (see CardsInSpace). Clicking the card locks the camera onto it.
 export default function CardShell({ station, eyebrow, title, icon, tall = false, children }) {
   const index = stations.indexOf(station) + 1;
@@ -17,7 +16,6 @@ export default function CardShell({ station, eyebrow, title, icon, tall = false,
     "--c-accent": station.colors.accent,
     width: size.w,
     height: size.h,
-    zoom: CARD_ZOOM,
     background:
       "radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--c-shade) 70%, transparent), transparent 70%), linear-gradient(160deg, #121214, #0b0b0c)",
   };

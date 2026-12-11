@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
+import { layoutMode } from "./cardLayout";
 import * as THREE from "three";
 import {
   LOW_POWER,
@@ -120,14 +121,43 @@ function rockGeometry() {
 }
 
 // Positions, scales and per-instance attributes for every rock.
-function layout() {
+// mode: card layout from cardLayout.layoutMode ("split" = card in its half of
+// a wide screen; "center"/"tall" = card centered on the screen).
+function layout(mode) {
+  const split = mode === "split";
   const rand = mulberry32(0xa57e01d);
   const rocks = [];
   const planets = stations.map((s) => ({ p: planetPosition(s), r: s.radius * (s.rings ? 2.6 : 1.6) }));
   const cards = stations.map((s) => cardPosition(s));
   const tmp = new THREE.Vector3();
+  // A camera parked at each card's dwell, used to keep rocks off the card
+  // while it's being read (approx. 16:9 framing; the card fills its half).
+  const views = stations.map((s) => {
+    const cam = new THREE.PerspectiveCamera(60, split ? 16 / 9 : 1, 0.1, 1500);
+    cameraPositionAt(s.at, cam.position);
+    cam.lookAt(cameraPositionAt(s.at + 0.02, new THREE.Vector3()));
+    cam.updateMatrixWorld();
+    const card = cardPosition(s);
+    const cardDist = cam.position.distanceTo(card);
+    // Card rect in NDC: its half of the screen, with a little margin.
+    const sx = -s.side;
+    const rect = split
+      ? { x0: Math.min(sx * 0.02, sx * 1.05), x1: Math.max(sx * 0.02, sx * 1.05), y0: -0.85, y1: 0.75 }
+      : { x0: -1.05, x1: 1.05, y0: -0.95, y1: 0.95 };
+    return { s, cam, card, cardDist, sx, rect };
+  });
+  const ndc = new THREE.Vector3();
+  const coversCard = (p) =>
+    views.some((v) => {
+      if (v.cam.position.distanceTo(p) > v.cardDist + 1) return false;
+      ndc.copy(p).project(v.cam);
+      if (ndc.z > 1) return false;
+      return ndc.x > v.rect.x0 && ndc.x < v.rect.x1 && ndc.y > v.rect.y0 && ndc.y < v.rect.y1;
+    });
   const clear = (p, minCard) =>
-    planets.every((pl) => pl.p.distanceTo(p) > pl.r + 3) && cards.every((c) => c.distanceTo(p) > minCard);
+    planets.every((pl) => pl.p.distanceTo(p) > pl.r + 3) &&
+    cards.every((c) => c.distanceTo(p) > minCard) &&
+    !coversCard(p);
 
   // Scattered along the whole route, off the camera line.
   let guard = 0;
@@ -144,20 +174,17 @@ function layout() {
     rocks.push({ p, size, drift: 0.3 + rand() * 0.8 });
   }
 
-  // Small clusters between each card and the camera's approach, around the
-  // card's top/bottom edges: as the camera flies past, parallax sweeps them
-  // across the card without parking on it while it's being read.
-  for (const s of stations) {
-    const cam = cameraPositionAt(s.at, new THREE.Vector3());
-    const card = cardPosition(s);
+  // Small clusters per card, placed just past the card's inner edge (toward
+  // the screen center) and nearer than the card. While the camera is parked
+  // at the dwell they sit beside the card; once you scroll on, near things
+  // slide outward faster than the card does, so they sweep across it.
+  // (Only for split layouts: a centered card has no inner edge to sweep from.)
+  for (const v of split ? views : []) {
     for (let i = 0; i < PER_CARD; i++) {
-      const f = 0.4 + rand() * 0.4;
-      const p = cam.clone().lerp(card, f);
-      const above = i % 2 === 0 ? 1 : -1;
-      p.y += above * (2.6 + rand() * 2.2);
-      p.x += (rand() - 0.5) * 6;
-      p.z += (rand() - 0.5) * 3;
-      rocks.push({ p, size: 0.22 + rand() * 0.45, drift: 0.25 + rand() * 0.4 });
+      const depth = v.cardDist * (0.35 + rand() * 0.3);
+      ndc.set(-v.sx * (0.04 + rand() * 0.2), -0.6 + rand() * 1.2, 0.5).unproject(v.cam);
+      const p = v.cam.position.clone().add(ndc.sub(v.cam.position).normalize().multiplyScalar(depth));
+      rocks.push({ p, size: 0.18 + rand() * 0.35, drift: 0.15 + rand() * 0.25 });
     }
   }
 
@@ -188,9 +215,10 @@ function layout() {
 }
 
 export default function Asteroids() {
+  const mode = useThree((st) => layoutMode(st.size.width / Math.max(1, st.size.height)));
   const { rocks, outline } = useMemo(() => {
     const geo = rockGeometry();
-    const { count, matrices, spin, drift } = layout();
+    const { count, matrices, spin, drift } = layout(mode);
     geo.setAttribute("aSpin", new THREE.InstancedBufferAttribute(spin, 4));
     geo.setAttribute("aDrift", new THREE.InstancedBufferAttribute(drift, 4));
 
@@ -229,7 +257,7 @@ export default function Asteroids() {
     b.instanceMatrix = matrixAttr;
     b.frustumCulled = false;
     return { rocks: a, outline: b };
-  }, []);
+  }, [mode]);
 
   useEffect(
     () => () => {

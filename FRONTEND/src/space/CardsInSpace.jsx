@@ -10,7 +10,6 @@ import {
   hosts,
   HINT,
   DESIGN,
-  CARD_ZOOM,
   DISTANCE_FACTOR,
 } from "./cardLayout";
 
@@ -30,8 +29,10 @@ import {
 // The hint lives in a layer above the canvas (nothing needs to cover it).
 
 const PX = DISTANCE_FACTOR / 400; // world units per CSS px
-const FADE_FAR = [190, 140]; // cards fade only at the far edge of sight (no pop-in)
-const REVEAL_DIST = 60; // content entrance plays when this close the first time
+// Cards fade in only at the far edge of sight (no pop-in): the next card
+// stays hidden while you dwell at the current one, then fades in.
+const FADE_FAR = [96, 80];
+const REVEAL_DIST = 88; // content entrance plays as the card turns solid
 
 const eps = (v) => (Math.abs(v) < 1e-10 ? 0 : v);
 function cssMatrix(m, mult) {
@@ -76,7 +77,7 @@ export default function CardsInSpace() {
     state.current = Object.fromEntries(
       [...stations.map((s) => s.id), "hint"].map((id) => [
         id,
-        { hidden: null, opacity: -1, revealed: false, locked: null, anim: null, pops: [], popsCount: -1 },
+        { hidden: null, opacity: -1, revealed: false, locked: null, solid: null, anim: null, pops: [], popsCount: -1 },
       ])
     );
   }
@@ -134,8 +135,14 @@ export default function CardsInSpace() {
       const hidden = opacity < 0.01 || !ahead;
       if (hidden !== st.hidden) {
         st.hidden = hidden;
-        group.visible = !hidden; // no see-through window while hidden
         host.style.visibility = hidden ? "hidden" : "visible";
+      }
+      // The see-through window (occluder) only while the card is solid, so a
+      // hidden or still-fading card never cuts a hard edge into the scene.
+      const solid = !hidden && opacity > 0.97;
+      if (solid !== st.solid) {
+        st.solid = solid;
+        group.visible = solid;
       }
       if (hidden) continue;
       if (Math.abs(opacity - st.opacity) > 0.005) {
@@ -213,7 +220,7 @@ export default function CardsInSpace() {
             <mesh
               geometry={planeGeo}
               material={holeMaterial}
-              scale={[design.w * CARD_ZOOM * PX, design.h * CARD_ZOOM * PX, 1]}
+              scale={[design.w * PX, design.h * PX, 1]}
             />
           </group>
         );

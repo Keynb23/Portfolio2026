@@ -42,7 +42,7 @@ function LockHint() {
     <div style={{ width: HINT.cssW }} className="flex justify-center">
       <p
         role="note"
-        className="inline-flex items-center gap-5 rounded-full border-[3px] border-sage/70 bg-ink/85 py-5 pr-10 pl-6 text-[36px] leading-tight font-semibold tracking-tight text-white shadow-[6px_6px_0_0_var(--color-forest)]"
+        className="inline-flex items-center gap-5 whitespace-nowrap rounded-full border-[3px] border-sage/70 bg-ink/85 py-5 pr-10 pl-6 text-[36px] leading-tight font-semibold tracking-tight text-white shadow-[6px_6px_0_0_var(--color-forest)]"
       >
         <span
           aria-hidden="true"

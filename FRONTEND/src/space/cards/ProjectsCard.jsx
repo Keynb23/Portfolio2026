@@ -47,25 +47,26 @@ function Featured({ p, tall }) {
 export default function ProjectsCard({ station, tall }) {
   return (
     <CardShell station={station} tall={tall} eyebrow="Selected work" title="Projects built with care.">
+      <div className="flex h-full flex-col">
       <div className={`grid gap-3 ${tall ? "" : "grid-cols-2"}`}>
         {featuredProjects.map((p) => (
           <Featured key={p.name} p={p} tall={tall} />
         ))}
       </div>
 
-      <h3 data-pop className="mt-5 mb-2 text-[11px] font-semibold tracking-[0.14em] text-neutral-400 uppercase">
+      <h3 data-pop className="mt-auto pt-5 mb-2 text-[11px] font-semibold tracking-[0.14em] text-neutral-400 uppercase">
         More projects
       </h3>
       <ul className={tall ? "divide-y divide-white/10 border-y border-white/10" : "grid grid-cols-3 gap-3"}>
         {moreProjects.map((p) => (
-          <li key={p.name} data-pop className="h-full">
+          <li key={p.name} data-pop className={tall ? "" : "h-full"}>
             <a
               href={p.source}
               target="_blank"
               rel="noopener noreferrer"
               aria-label={`${p.name} on GitHub`}
-              className={`group/more flex h-full items-start justify-between gap-3 transition-colors ${
-                tall ? "py-2.5" : "rounded-xl border border-white/10 p-3 hover:border-(--c-light)/60"
+              className={`group/more flex items-start justify-between gap-3 transition-colors ${
+                tall ? "py-2.5" : "h-full rounded-xl border border-white/10 p-3 hover:border-(--c-light)/60"
               }`}
             >
               <span className="min-w-0">
@@ -84,6 +85,7 @@ export default function ProjectsCard({ station, tall }) {
           </li>
         ))}
       </ul>
+      </div>
     </CardShell>
   );
 }

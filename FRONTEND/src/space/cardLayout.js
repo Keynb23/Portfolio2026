@@ -4,10 +4,9 @@
 import * as THREE from "three";
 import { stations, cameraPositionAt, CARD } from "./journey";
 
-// Cards are HTML rendered large and scaled down in 3D so text stays crisp.
-// DESIGN is the layout size in CSS px; the card root gets `zoom: CARD_ZOOM`
-// so the browser lays it out (and rasterizes it) at the larger size.
-export const CARD_ZOOM = 1;
+// Cards are fixed-size HTML (DESIGN, in CSS px) placed in the scene with a
+// CSS 3D transform. Chrome rasterizes 3D-transformed layers at their
+// on-screen scale, so text stays crisp even when scaled up a little.
 export const DESIGN = {
   wide: { w: 800, h: 640 },
   tall: { w: 400, h: 760 },
@@ -54,7 +53,7 @@ export function computeCardLayout(aspect) {
   const mode = layoutMode(aspect);
   const design = mode === "tall" ? DESIGN.tall : DESIGN.wide;
   const ratio = design.h / design.w;
-  const cssW = design.w * CARD_ZOOM;
+  const cssW = design.w;
   const tan = Math.tan(THREE.MathUtils.degToRad(BASE_FOV / 2));
   const D = CARD.distance;
   const hh = tan * D; // half the visible height at the card's depth
@@ -114,7 +113,7 @@ export const cardWorld = {};
 const _n = new THREE.Vector3();
 export function lockPose(card, fov, aspect, pos, quat) {
   const tan = Math.tan(THREE.MathUtils.degToRad(fov / 2));
-  const dH = card.height / (2 * tan * 0.82);
+  const dH = card.height / (2 * tan * 0.78);
   const dW = card.width / (2 * tan * aspect * 0.88);
   const d = Math.max(dH, dW);
   _n.set(0, 0, 1).applyQuaternion(card.quaternion);
@@ -148,8 +147,8 @@ export const hosts =
 export const HINT = {
   at: 0.13,
   show: [0.052, 0.07],
-  hide: [0.104, 0.116],
-  cssW: 900,
+  hide: [0.112, 0.121],
+  cssW: 1100,
 };
 export function computeHintPose(aspect) {
   const position = cameraPositionAt(HINT.at, new THREE.Vector3());
