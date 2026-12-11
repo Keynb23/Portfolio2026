@@ -10,10 +10,12 @@ const links = [
   { href: "#contact", label: "Contact" },
 ];
 
-export default function Nav({ onOpenResume }) {
+// onNavigate (optional) replaces the default smooth scroll: the 3D
+// version flies the camera to a planet instead of scrolling to an anchor.
+export default function Nav({ onOpenResume, onNavigate = swayScrollTo }) {
   const goTo = (e, href) => {
     e.preventDefault();
-    swayScrollTo(href);
+    onNavigate(href);
   };
 
   return (

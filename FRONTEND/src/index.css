@@ -213,3 +213,17 @@ dialog[open]::backdrop {
     transition: none;
   }
 }
+
+/* 3D space version (src/space): the scroll position drives the flight, so
+   the page has no visible scrollbar, and scrolling stays locked until the
+   hero has landed. */
+html.space-mode {
+  scrollbar-width: none;
+  scrollbar-gutter: auto;
+}
+html.space-mode::-webkit-scrollbar {
+  display: none;
+}
+html.scroll-locked {
+  overflow: hidden;
+}

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import Nav from "./components/Nav";
 import Hero from "./components/Hero";
 import Experience from "./components/Experience";
@@ -8,27 +8,23 @@ import Podcast from "./components/Podcast";
 import Contact from "./components/Contact";
 import Footer from "./components/Footer";
 import ResumeDialog from "./components/ResumeDialog";
-import IntroLoader from "./components/IntroLoader";
-import CursorGlow from "./animation/CursorGlow";
+import SpaceApp from "./space/SpaceApp";
 import { prefersReducedMotion } from "./animation/motion";
+
+// Everyone gets the 3D flight through space, except people who asked the
+// OS for reduced motion: they get the flat, static version of the site.
+const useSpace = !prefersReducedMotion();
 
 export default function App() {
   const resumeRef = useRef(null);
   const openResume = () => resumeRef.current?.showModal();
 
-  // Intro phases: "intro" = binary wall only, "reveal" = page mounted
-  // under the fading overlay, "done" = overlay gone. The intro plays
-  // once per browser session and never for reduced-motion users.
-  const [phase, setPhase] = useState(() =>
-    sessionStorage.getItem("intro-played") || prefersReducedMotion() ? "done" : "intro",
-  );
-
   return (
     <>
-      {phase !== "done" && <IntroLoader setPhase={setPhase} />}
-      {phase !== "intro" && (
+      {useSpace ? (
+        <SpaceApp onOpenResume={openResume} />
+      ) : (
         <>
-          <CursorGlow />
           <Nav onOpenResume={openResume} />
           <main>
             <Hero onOpenResume={openResume} />
@@ -39,9 +35,9 @@ export default function App() {
             <Contact onOpenResume={openResume} />
           </main>
           <Footer />
-          <ResumeDialog ref={resumeRef} />
         </>
       )}
+      <ResumeDialog ref={resumeRef} />
     </>
   );
 }
