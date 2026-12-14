@@ -8,7 +8,7 @@ import { SpotifyIcon } from "../components/Podcast";
 import { journey, ramp, BLACKOUT, CONTACT, LOW_POWER } from "./journey";
 
 // The far side of the black hole: contact on pure black. Fixed above the
-// warp overlay (z-30), below the nav (z-50). Hidden + inert until
+// Blackout layer (z-30), below the nav (z-50). Hidden + inert until
 // journey.value reaches CONTACT.start, then fades in over CONTACT and plays
 // a one-time anime.js entrance. Scrolling back above BLACKOUT.start resets
 // the entrance so it plays again next time.

@@ -5,21 +5,29 @@
 // Progress runs 0 → 1 over the whole page scroll.
 //   0.00         hero in open space
 //   stations     one planet per section; its card is readable around `at`
-//   STRETCH      spaghettification ramps 0 → 1 (pulled into the black hole)
-//   BLACKOUT     screen fades to full black
+//   OUTRO_AT     the black-hole outro video plays (OutroVideo), once
+//   BLACKOUT     screen fades to full black (seen when scrolling back up
+//                from contact, or if the outro video can't play)
 //   CONTACT      contact section fades in on black
-
-import * as THREE from "three";
-
+//
+// No three.js import here on purpose: this file loads up front, and three.js
+// lives in a chunk that downloads while the intro video plays. Functions that
+// fill in a vector take it as a required `target` argument instead.
 
 // Camera flies toward -Z. One unit of progress = JOURNEY_LENGTH units of travel.
 export const JOURNEY_LENGTH = 600;
 
-// The pull starts gently right after the last card and builds slowly over
-// several screens of scrolling.
-export const STRETCH = { start: 0.69, end: 0.9 };
-export const BLACKOUT = { start: 0.88, end: 0.93 };
+// Past the last card: a stretch of open space, then the outro cutscene.
+// After it the journey is only black + contact, so it needs little scroll.
+export const OUTRO_AT = 0.7;
+// Starts a hair after OUTRO_AT: a fast scroll can overshoot the trigger by
+// a frame, and that must not flash black before the outro video.
+export const BLACKOUT = { start: OUTRO_AT + 0.015, end: OUTRO_AT + 0.05 };
 export const CONTACT = { start: 0.95, end: 0.99 };
+
+// How long the hero sits still after landing before scrolling unlocks and
+// "Scroll to launch" appears.
+export const LAUNCH_DELAY_MS = 2000;
 
 // side: which side of the camera path the planet sits on (-1 left, 1 right).
 // The card appears on the opposite side so the planet and card frame each other.
@@ -70,7 +78,7 @@ export function ramp(p, a, b) {
 }
 
 // The camera's position along its gently weaving path.
-export function cameraPositionAt(p, target = new THREE.Vector3()) {
+export function cameraPositionAt(p, target) {
   const z = -p * JOURNEY_LENGTH;
   return target.set(Math.sin(p * Math.PI * 3) * 6, Math.sin(p * Math.PI * 2) * 3, z);
 }
@@ -80,7 +88,7 @@ export function cameraPositionAt(p, target = new THREE.Vector3()) {
 // planet is framed in view at that moment.
 const PLANET_LEAD = 34; // how far ahead (in -Z) of the camera the planet sits
 const PLANET_OFFSET = 18; // sideways distance from the path
-export function planetPosition(station, target = new THREE.Vector3()) {
+export function planetPosition(station, target) {
   cameraPositionAt(station.at, target);
   target.z -= PLANET_LEAD;
   target.x += station.side * (PLANET_OFFSET + station.radius * 0.6);
@@ -100,7 +108,7 @@ export const CARD = {
   offsetY: 0.4,
   lockDistance: 11, // camera distance from the card when locked on
 };
-export function cardPosition(station, target = new THREE.Vector3()) {
+export function cardPosition(station, target) {
   cameraPositionAt(station.at, target);
   target.z -= CARD.distance;
   target.x += -station.side * CARD.offsetX;
@@ -108,7 +116,7 @@ export function cardPosition(station, target = new THREE.Vector3()) {
   return target;
 }
 // The point the card faces (camera position when progress === station.at).
-export function cardFacing(station, target = new THREE.Vector3()) {
+export function cardFacing(station, target) {
   return cameraPositionAt(station.at, target);
 }
 
@@ -125,6 +133,7 @@ export function stationPhase(p, station) {
 const SCREENS_PER_PROGRESS = 20; // travel speed between stops (higher = slower)
 const HERO_HOLD = 0.8;
 const DWELL = { half: 0.008, screens: 1.6 };
+const AFTER_OUTRO = 1.5;
 const END_HOLD = 0.6;
 
 // [scrollScreens, progress] knots; piecewise-linear between them.
@@ -143,7 +152,11 @@ const knots = (() => {
     p = st.at + DWELL.half;
     k.push([s, p]);
   }
-  travelTo(1);
+  travelTo(OUTRO_AT);
+  // Everything past the outro is black + contact: a short scroll.
+  s += AFTER_OUTRO;
+  p = 1;
+  k.push([s, p]);
   s += END_HOLD;
   k.push([s, 1]);
   return k;
@@ -194,6 +207,9 @@ export const journey = {
   intro: 0,
   // performance.now() when the hero's entrance finished (set by HeroOverlay).
   heroLandedAt: 0,
+  // 0 → 1 as the outro starts: eases the camera into the exact pose the
+  // Blender outro was rendered from (set by OutroVideo, read by CameraRig).
+  outro: 0,
   // Lock-on: clicking a card flies the camera to face it squarely.
   // lock.id is the locked station id (or null); lock.amount eases 0 ↔ 1 and
   // is what the camera blends by. Set via lockCard / unlockCard only.

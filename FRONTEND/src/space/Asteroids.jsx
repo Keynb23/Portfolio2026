@@ -1,12 +1,12 @@
 import { useEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { layoutMode } from "./cardLayout";
+import { layoutMode } from "./cardDom";
 import * as THREE from "three";
 import {
   LOW_POWER,
   journey,
   ramp,
-  STRETCH,
+  OUTRO_AT,
   stations,
   cameraPositionAt,
   cardPosition,
@@ -121,14 +121,14 @@ function rockGeometry() {
 }
 
 // Positions, scales and per-instance attributes for every rock.
-// mode: card layout from cardLayout.layoutMode ("split" = card in its half of
+// mode: card layout from cardDom.layoutMode ("split" = card in its half of
 // a wide screen; "center"/"tall" = card centered on the screen).
 function layout(mode) {
   const split = mode === "split";
   const rand = mulberry32(0xa57e01d);
   const rocks = [];
-  const planets = stations.map((s) => ({ p: planetPosition(s), r: s.radius * (s.rings ? 2.6 : 1.6) }));
-  const cards = stations.map((s) => cardPosition(s));
+  const planets = stations.map((s) => ({ p: planetPosition(s, new THREE.Vector3()), r: s.radius * (s.rings ? 2.6 : 1.6) }));
+  const cards = stations.map((s) => cardPosition(s, new THREE.Vector3()));
   const tmp = new THREE.Vector3();
   // A camera parked at each card's dwell, used to keep rocks off the card
   // while it's being read (approx. 16:9 framing; the card fills its half).
@@ -137,7 +137,7 @@ function layout(mode) {
     cameraPositionAt(s.at, cam.position);
     cam.lookAt(cameraPositionAt(s.at + 0.02, new THREE.Vector3()));
     cam.updateMatrixWorld();
-    const card = cardPosition(s);
+    const card = cardPosition(s, new THREE.Vector3());
     const cardDist = cam.position.distanceTo(card);
     // Card rect in NDC: its half of the screen, with a little margin.
     const sx = -s.side;
@@ -162,7 +162,9 @@ function layout(mode) {
   // Scattered along the whole route, off the camera line.
   let guard = 0;
   while (rocks.length < SCATTER && guard++ < SCATTER * 20) {
-    const prog = 0.01 + rand() * (STRETCH.end - 0.02);
+    // Stop short of the outro point: its frame must be empty space so the
+    // outro video can cut in seamlessly.
+    const prog = 0.01 + rand() * (OUTRO_AT - 0.05);
     const center = cameraPositionAt(prog, new THREE.Vector3());
     const far = rand() < 0.12;
     const radial = far ? 55 + rand() * 45 : 9 + Math.pow(rand(), 0.8) * 34;

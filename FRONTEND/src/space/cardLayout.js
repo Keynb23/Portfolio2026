@@ -1,31 +1,16 @@
 // Where the content cards sit in the 3D world, how big they are, and the
 // camera pose used when locked onto one. Shared by CardsInSpace (which
 // places the cards) and CameraRig (which flies to them when locked).
+// 3D math only: the DOM side (sizes, hosts) lives in cardDom.js.
 import * as THREE from "three";
 import { stations, cameraPositionAt, CARD } from "./journey";
+import { DESIGN, DISTANCE_FACTOR, HINT, layoutMode } from "./cardDom";
 
-// Cards are fixed-size HTML (DESIGN, in CSS px) placed in the scene with a
-// CSS 3D transform. Chrome rasterizes 3D-transformed layers at their
-// on-screen scale, so text stays crisp even when scaled up a little.
-export const DESIGN = {
-  wide: { w: 800, h: 640 },
-  tall: { w: 400, h: 760 },
-};
-// drei <Html transform distanceFactor={DISTANCE_FACTOR}>: 1 CSS px = DISTANCE_FACTOR / 400 world units.
-export const DISTANCE_FACTOR = 4;
 const PX = DISTANCE_FACTOR / 400;
 
 export const BASE_FOV = 60;
 const FACING_TURN = 0.25; // 0 = parallel to the screen, 1 = faces the camera point
 const UP = new THREE.Vector3(0, 1, 0);
-
-// "split": card fills the half of the screen opposite its planet (wide screens).
-// "center": card centered (squarish screens), "tall": portrait card layout.
-export function layoutMode(aspect) {
-  if (aspect >= 1.45) return "split";
-  if (aspect >= 0.9) return "center";
-  return "tall";
-}
 
 // The camera's resting pose on the path at progress p (no cursor parallax,
 // no idle float): same math as CameraRig, with its steady-state bank.
@@ -125,31 +110,7 @@ export function lockPose(card, fov, aspect, pos, quat) {
   return d;
 }
 
-// ---- Hosts for the in-world HTML ------------------------------------------
-// One DOM element per card (plus the lock hint). React renders the content
-// into them with portals from the main tree (CardPortals); the scene
-// (CardsInSpace) mounts them in its CSS-3D layers and positions them each
-// frame. Module-level so both sides share them without context.
-function makeHost(name, pointerEvents = "auto") {
-  const el = document.createElement("div");
-  el.dataset.worldHtml = name;
-  el.style.cssText = `position:absolute;top:0;left:0;visibility:hidden;pointer-events:${pointerEvents};`;
-  return el;
-}
-export const hosts =
-  typeof document === "undefined"
-    ? {}
-    : Object.fromEntries([...stations.map((s) => [s.id, makeHost(s.id)]), ["hint", makeHost("hint", "none")]]);
-
-// ---- Lock hint sign ---------------------------------------------------------
-// Floats on the path between the hero and the first card; the camera flies
-// just under it. Shown for about a screen of scrolling.
-export const HINT = {
-  at: 0.13,
-  show: [0.052, 0.07],
-  hide: [0.112, 0.121],
-  cssW: 1100,
-};
+// ---- Lock hint sign (config in cardDom.js) -----------------------------------
 export function computeHintPose(aspect) {
   const position = cameraPositionAt(HINT.at, new THREE.Vector3());
   position.y += 1.4;

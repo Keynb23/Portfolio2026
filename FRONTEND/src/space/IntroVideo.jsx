@@ -1,27 +1,29 @@
 import { useEffect, useRef } from "react";
+import { waitFor } from "./loading";
+import { videoSize } from "./videoSize";
 
 // The Blender keyhole intro (public/intro). It ends on pure white, which
 // hands off to SpaceApp's white screen → the camera staring into the sun.
 // Plays once per browser session; onDone fires when it ends, fails, or is
 // skipped, and is what starts the rest of the opening. Check
 // sessionStorage "intro-played" === "1" to skip mounting it.
+//
+// Before playing, it holds on its still first frame until `holdUntil`
+// resolves (the 3D code has downloaded), for at least HOLD.minMs so the
+// pause reads as a deliberate beat, at most HOLD.maxMs so a slow network
+// can't stall the page on a still frame.
+const HOLD = { minMs: 1500, maxMs: 6000 };
 
-function pickVideo() {
-  const w = window.innerWidth;
-  const h = window.innerHeight;
-  if (h > w) return w >= 700 ? "tablet_portrait_1536x2048" : "mobile_1080x1920";
-  return w / h < 1.5 ? "tablet_landscape_2048x1536" : "desktop_1920x1080";
-}
-
-
-
-export default function IntroVideo({ onDone }) {
+export default function IntroVideo({ holdUntil, onDone }) {
   const rootRef = useRef(null);
   const videoRef = useRef(null);
   const doneRef = useRef(false);
 
   useEffect(() => {
     const video = videoRef.current;
+    const controller = new AbortController();
+    const { signal } = controller;
+
     const finish = () => {
       if (doneRef.current) return;
       doneRef.current = true;
@@ -30,30 +32,33 @@ export default function IntroVideo({ onDone }) {
       if (rootRef.current) rootRef.current.style.display = "none";
       onDone();
     };
-    video.addEventListener("ended", finish);
-    video.addEventListener("error", finish, true);
-    // Autoplay can be refused (e.g. data saver): don't leave a black screen.
-    video.play()?.catch(finish);
-    const skip = (e) => {
-      if (e.type === "keydown" && !["Escape", "Enter", " "].includes(e.key)) return;
-      finish();
-    };
-    window.addEventListener("keydown", skip);
-    return () => {
-      video.removeEventListener("ended", finish);
-      video.removeEventListener("error", finish, true);
-      window.removeEventListener("keydown", skip);
-    };
-  }, [onDone]);
+    video.addEventListener("ended", finish, { signal });
+    // <source> errors don't bubble, so listen in the capture phase.
+    video.addEventListener("error", finish, { capture: true, signal });
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        if (["Escape", "Enter", " "].includes(e.key)) finish();
+      },
+      { signal },
+    );
 
-  const name = pickVideo();
+    waitFor(holdUntil, HOLD).then(() => {
+      if (signal.aborted || doneRef.current) return;
+      // Autoplay can be refused (e.g. data saver): don't leave a still frame.
+      video.play()?.catch(finish);
+    });
+
+    return () => controller.abort();
+  }, [holdUntil, onDone]);
+
+  const name = videoSize();
   return (
     <div ref={rootRef} className="fixed inset-0 z-[110] bg-black">
       <video
         ref={videoRef}
         muted
         playsInline
-        autoPlay
         preload="auto"
         aria-hidden="true"
         className="block h-full w-full object-cover"

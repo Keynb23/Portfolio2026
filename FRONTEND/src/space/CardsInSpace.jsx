@@ -3,15 +3,8 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { animate, stagger } from "animejs";
 import { journey, stations, ramp } from "./journey";
-import {
-  computeCardLayout,
-  computeHintPose,
-  cardWorld,
-  hosts,
-  HINT,
-  DESIGN,
-  DISTANCE_FACTOR,
-} from "./cardLayout";
+import { computeCardLayout, computeHintPose, cardWorld } from "./cardLayout";
+import { hosts, HINT, DESIGN, DISTANCE_FACTOR } from "./cardDom";
 
 // The station cards (and the lock hint) as real objects in the scene.
 //

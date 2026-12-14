@@ -1,5 +1,5 @@
 import { stations } from "../journey";
-import { DESIGN } from "../cardLayout";
+import { DESIGN } from "../cardDom";
 
 // The toon panel every station card shares: a fixed-size dark panel tinted
 // with the planet's shade, a thick border in the planet's light color and a

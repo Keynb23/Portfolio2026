@@ -3,9 +3,11 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { journey, cameraPositionAt, ramp } from "./journey";
 import { STAR_POS } from "./scene/shared";
-import { cardWorld, lockPose } from "./cardLayout";
+import { BASE_FOV, cardWorld, lockPose } from "./cardLayout";
+import { outroFov } from "./videoSize";
 
 const UP = new THREE.Vector3(0, 1, 0);
+const IDENTITY = new THREE.Quaternion();
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 // Background drift while locked onto a card (radians at the screen edge).
@@ -13,7 +15,7 @@ const DRIFT_YAW = 0.07;
 const DRIFT_PITCH = 0.045;
 
 // Flies the camera along the journey path. Only touches position and
-// quaternion (camera.fov belongs to the black-hole effect).
+// quaternion, plus the FOV during the outro (60° the rest of the time).
 //
 // Lock-on: journey.lock.amount blends from the path pose to a pose squarely
 // in front of the locked card. While locked the camera is perfectly still
@@ -104,13 +106,31 @@ export default function CameraRig({ backgroundRef }) {
       cam.quaternion.slerp(t.lockQ, a);
     }
 
+    // Outro: ease into the exact pose the Blender outro's first frame was
+    // rendered from: facing straight down -Z with +Y up, which is the
+    // identity rotation. The sky only depends on rotation, so position
+    // doesn't need to match.
+    const outro = journey.outro;
+    if (outro > 0) cam.quaternion.slerp(IDENTITY, easeInOut(outro));
+    // ...and the same field of view as the video as shown on this screen
+    // (see outroFov: a cropped video shows less than its rendered 60°).
+    const fov =
+      outro > 0 ? BASE_FOV + (outroFov(state.size.width, state.size.height) - BASE_FOV) * easeInOut(outro) : BASE_FOV;
+    if (cam.fov !== fov) {
+      cam.fov = fov;
+      cam.updateProjectionMatrix();
+    }
+
     // Background drift: the cursor turns space around the camera, scaled by
-    // the lock amount (so it's zero during normal flight).
+    // the lock amount (so it's zero during normal flight) and gone by the
+    // time the outro pose is reached.
     const bg = backgroundRef?.current;
     if (bg) {
       const kd = 1 - Math.exp(-dt * 1.6); // slower, floatier than the camera
-      t.drift.x += (t.smooth.x * a - t.drift.x) * kd;
-      t.drift.y += (t.smooth.y * a - t.drift.y) * kd;
+      const da = a * (1 - outro);
+      t.drift.x += (t.smooth.x * da - t.drift.x) * kd;
+      t.drift.y += (t.smooth.y * da - t.drift.y) * kd;
+      if (outro > 0.99) t.drift.set(0, 0);
       if (Math.abs(t.drift.x) + Math.abs(t.drift.y) < 1e-5) {
         bg.position.set(0, 0, 0);
         bg.quaternion.identity();

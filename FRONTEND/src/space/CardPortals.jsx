@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import gsap from "gsap";
 import { MousePointerClick } from "lucide-react";
 import { journey, stations, lockCard } from "./journey";
-import { hosts, layoutMode, HINT } from "./cardLayout";
+import { hosts, layoutMode, HINT } from "./cardDom";
 import ExperienceCard from "./cards/ExperienceCard";
 import ProjectsCard from "./cards/ProjectsCard";
 import SkillsCard from "./cards/SkillsCard";

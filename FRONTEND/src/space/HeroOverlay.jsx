@@ -5,7 +5,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { profile } from "../content";
 import Magnetic from "../animation/Magnetic";
 import { prefersReducedMotion } from "../animation/motion";
-import { journey, stations, ramp, scrollYFor, LOW_POWER } from "./journey";
+import { journey, stations, ramp, scrollYFor, LOW_POWER, LAUNCH_DELAY_MS } from "./journey";
 
 const FLY_END = 0.06; // hero has flown past by this much progress
 const INTRO_SHOW = 0.75; // appear once the opening pan is this far along
@@ -33,11 +33,17 @@ export default function HeroOverlay({ onOpenResume }) {
     const useBlur = !LOW_POWER && !reduced;
     const letters = [...root.querySelectorAll(".hero-letter")];
     const lines = [...root.querySelectorAll("[data-hero-line]")];
+    // "Scroll to launch" waits until scrolling actually unlocks (SpaceApp
+    // unlocks at the same moment): hidden, not just transparent, so it
+    // can't be clicked early either.
+    const launch = root.querySelector("[data-hero-launch]");
     const anims = [];
 
     if (!reduced) [...letters, ...lines].forEach((el) => (el.style.opacity = "0"));
+    launch.style.visibility = "hidden";
 
     let entered = false;
+    let launchShown = false;
     let hidden = null;
     const setHidden = (h) => {
       if (h === hidden) return;
@@ -51,7 +57,7 @@ export default function HeroOverlay({ onOpenResume }) {
     const enter = () => {
       entered = true;
       // The entrance below takes ~1.7s; that moment is when the hero has
-      // "landed" (SpaceApp keeps scrolling locked until 2s after it).
+      // "landed" (scrolling stays locked until LAUNCH_DELAY_MS after it).
       journey.heroLandedAt = performance.now() + (reduced ? 0 : 1700);
       if (reduced) return;
       anims.push(
@@ -76,6 +82,13 @@ export default function HeroOverlay({ onOpenResume }) {
     const tick = () => {
       const intro = journey.intro ?? 1;
       if (!entered && intro >= INTRO_SHOW) enter();
+      if (entered && !launchShown && performance.now() >= journey.heroLandedAt + LAUNCH_DELAY_MS) {
+        launchShown = true;
+        launch.style.visibility = "";
+        if (!reduced) {
+          anims.push(animate(launch, { opacity: [0, 1], y: { from: 14, to: 0 }, duration: 700, ease: "outQuint" }));
+        }
+      }
       const t = ramp(journey.value, 0, FLY_END);
       if (!entered || t > 0.995) {
         setHidden(true);
@@ -100,7 +113,8 @@ export default function HeroOverlay({ onOpenResume }) {
     return () => {
       gsap.ticker.remove(tick);
       anims.forEach((a) => a.cancel());
-      [...letters, ...lines].forEach((el) => {
+      launch.style.visibility = "";
+      [...letters, ...lines, launch].forEach((el) => {
         el.style.opacity = "";
         el.style.transform = "";
       });
@@ -173,7 +187,7 @@ export default function HeroOverlay({ onOpenResume }) {
       <div ref={hintRef} className="absolute inset-x-0 bottom-8 flex justify-center">
       <button
         type="button"
-        data-hero-line
+        data-hero-launch
         onClick={() => flyTo(stations[0]?.id)}
         className="pointer-events-auto flex cursor-pointer flex-col items-center gap-1 text-xs font-semibold tracking-[0.25em] text-neutral-400 uppercase transition-colors hover:text-white"
       >

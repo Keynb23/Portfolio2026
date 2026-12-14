@@ -73,10 +73,3 @@ export function keyLightDir(pos, target = new THREE.Vector3()) {
   return target.normalize();
 }
 
-// Black-hole stretch amount for progress v: 0 → 1 over STRETCH with a long
-// ease-in, so the first third is barely perceptible and it builds to the end.
-// Every warp effect (DOM stretch, star streaks, speed lines, FOV) uses this.
-export function stretchAmount(v, stretch) {
-  const t = Math.min(1, Math.max(0, (v - stretch.start) / (stretch.end - stretch.start)));
-  return Math.pow(t, 2.6);
-}

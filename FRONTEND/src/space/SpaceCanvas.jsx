@@ -2,28 +2,34 @@ import { useRef } from "react";
 import { Canvas } from "@react-three/fiber";
 import { INTRO_STAR, LOW_POWER, stations } from "./journey";
 import CameraRig from "./CameraRig";
-import Starfield from "./Starfield";
-import Nebula from "./Nebula";
+import Skybox from "./Skybox";
 import Planet from "./Planet";
 import IntroStar from "./IntroStar";
 import Asteroids from "./Asteroids";
 import CardsInSpace from "./CardsInSpace";
+import Prewarm from "./Prewarm";
 
 // Full-screen fixed 3D backdrop: the flight through toon space.
-// Extra scene elements (e.g. the black-hole effect) are passed as children.
+// Loaded lazily (SpaceApp): three.js downloads while the intro video plays.
 //
 // The content cards live inside the scene as CSS-3D HTML (see CardsInSpace,
 // "blending" occlusion): the HTML sits *behind* a transparent canvas and the
 // scene punches a see-through hole where each card is, so planets, rings and
 // asteroids in front of a card are drawn over it. That's why the canvas has
-// alpha and no background color: the ink backdrop is the page's CSS.
+// alpha and no background color: the star background is its own canvas at
+// the very back (see Skybox).
 // The canvas never takes pointer events; the cards themselves do.
-export default function SpaceCanvas({ children }) {
+//
+// isPaused stops the render loop (nothing draws) while the intro video
+// covers the screen, so the GPU's time goes to decoding the video. Loading
+// and shader compiling (Prewarm) still happen while paused.
+export default function SpaceCanvas({ isPaused }) {
   const backgroundRef = useRef(null);
   return (
     <div data-space-canvas className="pointer-events-none fixed inset-0 z-0">
       <Canvas
         flat
+        frameloop={isPaused ? "never" : "always"}
         dpr={[1, LOW_POWER ? 1.25 : 1.75]}
         gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
         camera={{ fov: 60, near: 0.1, far: 1500, position: [0, 0, 0] }}
@@ -41,8 +47,7 @@ export default function SpaceCanvas({ children }) {
         {/* Everything behind the cards. While locked onto a card the cursor
             drifts this group instead of the camera. */}
         <group ref={backgroundRef}>
-          <Nebula />
-          <Starfield />
+          <Skybox />
           <IntroStar />
           {stations.map((s) => (
             <Planet key={s.id} station={s} />
@@ -50,7 +55,7 @@ export default function SpaceCanvas({ children }) {
           <Asteroids />
         </group>
         <CardsInSpace />
-        {children}
+        <Prewarm />
       </Canvas>
     </div>
   );
