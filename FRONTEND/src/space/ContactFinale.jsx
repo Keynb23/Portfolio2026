@@ -223,7 +223,7 @@ export default function ContactFinale({ onOpenResume }) {
         </div>
       </div>
 
-      <footer className="cf-foot relative mx-auto flex w-full max-w-6xl flex-col gap-2 px-5 pb-8 text-xs text-neutral-500 opacity-0 sm:flex-row sm:items-center sm:justify-between md:px-8">
+      <footer className="cf-foot relative mx-auto flex w-full max-w-6xl flex-col gap-2 px-5 pb-28 sm:pb-24 text-xs text-neutral-500 opacity-0 sm:flex-row sm:items-center sm:justify-between md:px-8">
         <p>
           © {new Date().getFullYear()} {profile.name}
         </p>

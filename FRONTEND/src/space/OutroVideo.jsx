@@ -1,113 +1,85 @@
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
-import { journey, unlockCard, scrollYFor, OUTRO_AT, CONTACT } from "./journey";
+import { journey, outroProgress, OUTRO } from "./journey";
 import { videoSize } from "./videoSize";
 
-// The Blender black-hole outro (public/outro), played as a cutscene the
-// first time the journey reaches OUTRO_AT:
-//   1. scrolling locks and the camera eases into the pose the video's first
-//      frame was rendered from (journey.outro, read by CameraRig)
-//   2. the video fades in over its still first frame, then plays
-//   3. it ends on black; the page jumps to contact, which is on black too
-// After that (scrolling back up and down again), the Blackout layer covers
-// the same stretch with a plain fade. If the video can't load, there is no
-// cutscene at all: the Blackout fade is the whole outro.
+// The Blender black-hole outro (public/outro), scrubbed by scroll: where you
+// are inside OUTRO picks the frame, so scrolling back plays it in reverse and
+// stopping freezes it. Next / Previous scroll through it at the video's own
+// pace (see flight.js), so it looks like normal playback.
 //
-// The video only starts downloading once the hero has landed, so it never
-// competes with the intro for bandwidth.
+// The camera has already turned into the pose the video was rendered from
+// (outroPose, CameraRig), so frame 1 matches the live sky and the fade-in
+// is invisible.
+//
+// Smooth scrubbing needs every frame stored as a full picture (keyframe):
+// see blender/render_outro.sh. The video downloads once the hero has landed.
+// If it can't load, nothing shows here and Blackout covers the outro.
 
-const POSE_SECONDS = 0.9;
-const FADE_IN_SECONDS = 0.3;
-
-function jumpTo(p) {
-  window.scrollTo({ top: scrollYFor(p), behavior: "instant" });
-  // The scroll event that updates journey.target arrives next frame; set
-  // both now so the camera doesn't glide through space to get there.
-  journey.target = p;
-  journey.value = p;
-}
+// Fade in over the video's still opening beat (about 0.3 s of 6.25 s).
+const FADE_IN = 0.04; // share of the outro
+// Skip seeks smaller than half a frame (the video is 24 fps).
+const MIN_SEEK = 0.5 / 24;
 
 export default function OutroVideo() {
   const rootRef = useRef(null);
   const videoRef = useRef(null);
   const [isArmed, setIsArmed] = useState(false);
-  // "waiting" → "playing" → "done". Also "unavailable" if the video failed
-  // before it was needed.
-  const phaseRef = useRef("waiting");
 
   useEffect(() => {
-    const html = document.documentElement;
-    let tween = null;
-
-    const finish = () => {
-      if (phaseRef.current !== "playing") return;
-      phaseRef.current = "done";
-      tween?.kill();
-      jumpTo(CONTACT.end);
-      journey.outro = 0;
-      html.classList.remove("scroll-locked");
-      const root = rootRef.current;
-      gsap.to(root, {
-        opacity: 0,
-        duration: 0.4,
-        onComplete: () => {
-          root.style.visibility = "hidden";
-          videoRef.current?.pause();
-        },
-      });
-    };
-
-    const start = () => {
-      phaseRef.current = "playing";
-      html.classList.add("scroll-locked");
-      gsap.killTweensOf(window); // e.g. a nav click flying to #contact
-      unlockCard(gsap);
-      jumpTo(OUTRO_AT);
-      const root = rootRef.current;
-      const video = videoRef.current;
-      tween = gsap
-        .timeline({ onComplete: () => video.play()?.catch(finish) })
-        .to(journey, { outro: 1, duration: POSE_SECONDS, ease: "none" })
-        .set(root, { visibility: "visible" })
-        .to(root, { opacity: 1, duration: FADE_IN_SECONDS, ease: "none" });
-    };
-
-    const tick = () => {
-      const phase = phaseRef.current;
-      if (phase === "waiting" && !isArmed && journey.heroLandedAt && performance.now() > journey.heroLandedAt) {
-        setIsArmed(true);
-      }
-      if (phase === "waiting" && isArmed && journey.value >= OUTRO_AT) start();
-    };
-
+    const root = rootRef.current;
+    const video = videoRef.current;
     const controller = new AbortController();
     const { signal } = controller;
-    const video = videoRef.current;
+    let isUnavailable = false;
+    // Latched, not read live: during every seek readyState drops below 2
+    // while the browser keeps painting the last frame. Reading it live hid
+    // the video for each seek, so the scene flashed through on every frame.
+    let hasFrame = video?.readyState >= 2;
+    let isShown = null;
+    let wantedTime = null;
+
+    // A video can only run one seek at a time. Scrolling asks for a new
+    // frame every tick, so keep only the latest request and apply it when
+    // the current seek finishes ("seeked").
+    const seek = () => {
+      if (!video || video.seeking || wantedTime === null) return;
+      if (Math.abs(video.currentTime - wantedTime) > MIN_SEEK) video.currentTime = wantedTime;
+      wantedTime = null;
+    };
+
     if (video) {
-      video.addEventListener("ended", finish, { signal });
+      video.addEventListener("seeked", seek, { signal });
+      video.addEventListener("loadeddata", () => (hasFrame = true), { signal });
       // <source> errors don't bubble, so listen in the capture phase.
-      video.addEventListener(
-        "error",
-        () => {
-          if (phaseRef.current === "waiting") phaseRef.current = "unavailable";
-          else finish();
-        },
-        { capture: true, signal },
-      );
+      video.addEventListener("error", () => (isUnavailable = true), { capture: true, signal });
     }
-    window.addEventListener(
-      "keydown",
-      (e) => {
-        if (e.key === "Escape") finish();
-      },
-      { signal },
-    );
+
+    const tick = () => {
+      if (!isArmed) {
+        if (journey.heroLandedAt && performance.now() > journey.heroLandedAt) setIsArmed(true);
+        return;
+      }
+      const v = journey.value;
+      const shouldShow = !isUnavailable && v > OUTRO.start && hasFrame;
+      if (shouldShow !== isShown) {
+        isShown = shouldShow;
+        root.style.visibility = shouldShow ? "visible" : "hidden";
+      }
+      if (!shouldShow) return;
+
+      const t = outroProgress(v);
+      root.style.opacity = String(Math.min(1, t / FADE_IN));
+      // Stop just short of the end: at exactly `duration` some browsers
+      // show no frame at all.
+      wantedTime = Math.min(t * video.duration, video.duration - 0.01);
+      seek();
+    };
 
     gsap.ticker.add(tick);
     return () => {
       gsap.ticker.remove(tick);
       controller.abort();
-      tween?.kill();
     };
   }, [isArmed]);
 
@@ -115,22 +87,16 @@ export default function OutroVideo() {
   return (
     <div
       ref={rootRef}
-      className="fixed inset-0 z-[60] bg-black"
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 z-[35] bg-black"
       style={{ opacity: 0, visibility: "hidden" }}
     >
       {isArmed && (
-        <video ref={videoRef} muted playsInline preload="auto" aria-hidden="true" className="block h-full w-full object-cover">
+        <video ref={videoRef} muted playsInline preload="auto" className="block h-full w-full object-cover">
           <source src={`/outro/outro_${name}.webm`} type="video/webm" />
           <source src={`/outro/outro_${name}.mp4`} type="video/mp4" />
         </video>
       )}
-      <button
-        type="button"
-        onClick={() => videoRef.current?.dispatchEvent(new Event("ended"))}
-        className="absolute right-5 bottom-5 cursor-pointer rounded-full border border-white/20 px-4 py-1.5 text-xs text-white/60 transition-colors hover:border-white/60 hover:text-white"
-      >
-        Skip
-      </button>
     </div>
   );
 }

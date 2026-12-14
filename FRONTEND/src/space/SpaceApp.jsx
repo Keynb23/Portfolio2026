@@ -10,19 +10,10 @@ import Blackout from "./Blackout";
 import ContactFinale from "./ContactFinale";
 import IntroVideo from "./IntroVideo";
 import OutroVideo from "./OutroVideo";
+import StepButtons from "./StepButtons";
+import { flyTo } from "./flight";
 import { sceneReady, waitFor } from "./loading";
-import {
-  journey,
-  startJourney,
-  stations,
-  ramp,
-  unlockCard,
-  BLACKOUT,
-  CONTACT,
-  LAUNCH_DELAY_MS,
-  TOTAL_SCREENS,
-  scrollYFor,
-} from "./journey";
+import { journey, startJourney, ramp, outroPose, CONTACT, LAUNCH_DELAY_MS, TOTAL_SCREENS } from "./journey";
 
 gsap.registerPlugin(ScrollToPlugin);
 
@@ -38,31 +29,6 @@ const SpaceCanvas = lazy(loadCanvas);
 // (skybox loaded, shaders compiled), for at least minMs so it reads as a
 // beat, at most maxMs so a slow GPU can't freeze the page on white.
 const WHITE_HOLD = { minMs: 1500, maxMs: 2500 };
-
-// Where each nav anchor flies the camera to (journey progress).
-const anchorProgress = {
-  "#top": 0,
-  ...Object.fromEntries(stations.map((s) => [`#${s.id}`, s.at])),
-  "#contact": CONTACT.end,
-};
-
-function flyTo(hash) {
-  const p = anchorProgress[hash];
-  if (p === undefined || document.documentElement.classList.contains("scroll-locked")) return;
-  // Leave any locked-on card first; the camera eases back to the path.
-  unlockCard(gsap);
-  history.pushState(null, "", hash);
-  const html = document.documentElement;
-  html.style.scrollBehavior = "auto";
-  // Longer trips take longer, but never feel sluggish.
-  const distance = Math.abs(p - journey.target);
-  gsap.to(window, {
-    scrollTo: { y: scrollYFor(p), autoKill: true },
-    duration: 1.2 + distance * 3,
-    ease: "power2.inOut",
-    onComplete: () => (html.style.scrollBehavior = ""),
-  });
-}
 
 // If the white hold is still waiting on the scene this long into a first
 // visit, a joke gets typed out so the wait reads as intentional.
@@ -151,13 +117,13 @@ export default function SpaceApp({ onOpenResume }) {
     // no minimum hold; go as soon as the scene is ready.
     if (sessionStorage.getItem("intro-played") === "1") holdOnWhite(tlRef, quipRef.current, { minMs: 0, shouldQuip: false });
 
-    // Past the outro point the screen is black, nav included; the nav comes
-    // back with the contact section.
+    // The nav fades out as the camera turns into the outro (the video is
+    // full screen) and comes back with the contact section.
     const header = document.querySelector("header");
     const fadeNav = () => {
       if (!header) return;
       const p = journey.value;
-      const o = (1 - ramp(p, BLACKOUT.start, BLACKOUT.end)) + ramp(p, CONTACT.start, CONTACT.end);
+      const o = 1 - outroPose(p) + ramp(p, CONTACT.start, CONTACT.end);
       header.style.opacity = String(Math.min(1, o));
       header.style.visibility = o < 0.01 ? "hidden" : "";
     };
@@ -190,6 +156,7 @@ export default function SpaceApp({ onOpenResume }) {
       <Blackout />
       <ContactFinale onOpenResume={onOpenResume} />
       <OutroVideo />
+      <StepButtons />
       <div
         ref={whiteRef}
         aria-hidden="true"

@@ -2,10 +2,10 @@ import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { journey, ramp, BLACKOUT } from "./journey";
 
-// Full-screen black over the scene for everything past the outro point.
-// The outro video ends on black and hands off to this; scrolling back up
-// from contact fades from it back into space. Above the cards and canvas,
-// below the contact section (z-40) and nav (z-50).
+// Full-screen black over the scene from partway into the outro on. It sits
+// under the outro video (z-35), which is opaque by then, so normally it's
+// never seen; if the video can't play, this fade is the whole outro. Above
+// the cards and canvas, below the contact section (z-40) and nav (z-50).
 export default function Blackout() {
   const ref = useRef(null);
 

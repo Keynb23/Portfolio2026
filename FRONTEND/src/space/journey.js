@@ -5,9 +5,8 @@
 // Progress runs 0 → 1 over the whole page scroll.
 //   0.00         hero in open space
 //   stations     one planet per section; its card is readable around `at`
-//   OUTRO_AT     the black-hole outro video plays (OutroVideo), once
-//   BLACKOUT     screen fades to full black (seen when scrolling back up
-//                from contact, or if the outro video can't play)
+//   OUTRO        the black-hole outro video, scrubbed by scroll (OutroVideo)
+//   BLACKOUT     plain black under the video (all you see if it can't play)
 //   CONTACT      contact section fades in on black
 //
 // No three.js import here on purpose: this file loads up front, and three.js
@@ -17,12 +16,14 @@
 // Camera flies toward -Z. One unit of progress = JOURNEY_LENGTH units of travel.
 export const JOURNEY_LENGTH = 600;
 
-// Past the last card: a stretch of open space, then the outro cutscene.
-// After it the journey is only black + contact, so it needs little scroll.
-export const OUTRO_AT = 0.7;
-// Starts a hair after OUTRO_AT: a fast scroll can overshoot the trigger by
-// a frame, and that must not flash black before the outro video.
-export const BLACKOUT = { start: OUTRO_AT + 0.015, end: OUTRO_AT + 0.05 };
+// Past the last card: a stretch of open space, then the outro video. Scroll
+// position inside OUTRO picks the video frame (scroll back = it reverses).
+export const OUTRO = { start: 0.7, end: 0.9 };
+// Length of the outro video. Next/Previous scroll through OUTRO in exactly
+// this long, so the video plays at its normal speed.
+export const OUTRO_SECONDS = 6.25;
+// Under the video, which is opaque by then. Only seen if the video can't play.
+export const BLACKOUT = { start: OUTRO.start + 0.05, end: OUTRO.start + 0.1 };
 export const CONTACT = { start: 0.95, end: 0.99 };
 
 // How long the hero sits still after landing before scrolling unlocks and
@@ -75,6 +76,18 @@ const clamp01 = (v) => Math.min(1, Math.max(0, v));
 export function ramp(p, a, b) {
   const t = clamp01((p - a) / (b - a));
   return t * t * (3 - 2 * t);
+}
+
+// 0 → 1 just before OUTRO: the camera turns into the exact pose and field of
+// view the outro video was rendered from (CameraRig), so frame 1 lines up.
+const OUTRO_POSE_SPAN = 0.03;
+export function outroPose(p) {
+  return ramp(p, OUTRO.start - OUTRO_POSE_SPAN, OUTRO.start);
+}
+// How far through the outro video progress p is, 0 → 1. Linear on purpose:
+// the scroll map is linear here too, so steady scrolling = steady playback.
+export function outroProgress(p) {
+  return clamp01((p - OUTRO.start) / (OUTRO.end - OUTRO.start));
 }
 
 // The camera's position along its gently weaving path.
@@ -133,7 +146,8 @@ export function stationPhase(p, station) {
 const SCREENS_PER_PROGRESS = 20; // travel speed between stops (higher = slower)
 const HERO_HOLD = 0.8;
 const DWELL = { half: 0.008, screens: 1.6 };
-const AFTER_OUTRO = 1.5;
+const OUTRO_SCREENS = 3; // scrubbing the outro video
+const AFTER_OUTRO = 1.2; // black → contact
 const END_HOLD = 0.6;
 
 // [scrollScreens, progress] knots; piecewise-linear between them.
@@ -152,7 +166,11 @@ const knots = (() => {
     p = st.at + DWELL.half;
     k.push([s, p]);
   }
-  travelTo(OUTRO_AT);
+  travelTo(OUTRO.start);
+  // Linear through the outro, so scroll speed maps to playback speed.
+  s += OUTRO_SCREENS;
+  p = OUTRO.end;
+  k.push([s, p]);
   // Everything past the outro is black + contact: a short scroll.
   s += AFTER_OUTRO;
   p = 1;
@@ -207,9 +225,6 @@ export const journey = {
   intro: 0,
   // performance.now() when the hero's entrance finished (set by HeroOverlay).
   heroLandedAt: 0,
-  // 0 → 1 as the outro starts: eases the camera into the exact pose the
-  // Blender outro was rendered from (set by OutroVideo, read by CameraRig).
-  outro: 0,
   // Lock-on: clicking a card flies the camera to face it squarely.
   // lock.id is the locked station id (or null); lock.amount eases 0 ↔ 1 and
   // is what the camera blends by. Set via lockCard / unlockCard only.

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { journey, cameraPositionAt, ramp } from "./journey";
+import { journey, cameraPositionAt, ramp, outroPose } from "./journey";
 import { STAR_POS } from "./scene/shared";
 import { BASE_FOV, cardWorld, lockPose } from "./cardLayout";
 import { outroFov } from "./videoSize";
@@ -110,7 +110,7 @@ export default function CameraRig({ backgroundRef }) {
     // rendered from: facing straight down -Z with +Y up, which is the
     // identity rotation. The sky only depends on rotation, so position
     // doesn't need to match.
-    const outro = journey.outro;
+    const outro = outroPose(v);
     if (outro > 0) cam.quaternion.slerp(IDENTITY, easeInOut(outro));
     // ...and the same field of view as the video as shown on this screen
     // (see outroFov: a cropped video shows less than its rendered 60°).

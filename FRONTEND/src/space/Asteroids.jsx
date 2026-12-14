@@ -6,7 +6,7 @@ import {
   LOW_POWER,
   journey,
   ramp,
-  OUTRO_AT,
+  OUTRO,
   stations,
   cameraPositionAt,
   cardPosition,
@@ -164,7 +164,7 @@ function layout(mode) {
   while (rocks.length < SCATTER && guard++ < SCATTER * 20) {
     // Stop short of the outro point: its frame must be empty space so the
     // outro video can cut in seamlessly.
-    const prog = 0.01 + rand() * (OUTRO_AT - 0.05);
+    const prog = 0.01 + rand() * (OUTRO.start - 0.05);
     const center = cameraPositionAt(prog, new THREE.Vector3());
     const far = rand() < 0.12;
     const radial = far ? 55 + rand() * 45 : 9 + Math.pow(rand(), 0.8) * 34;

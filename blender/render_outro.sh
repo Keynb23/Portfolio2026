@@ -23,16 +23,17 @@ mkdir -p "$OUT_DIR"
 # would shift every color slightly), and the tags must say so.
 COLOR=(-vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p"
   -color_primaries bt709 -color_trc iec61966-2-1 -colorspace bt709 -color_range tv)
-# Frame 125 (n=124) is the first pure-black frame: coding it from scratch
-# keeps leftovers of the busy frames before it out of the black tail.
+# Every frame is a keyframe (-g 1): the site scrubs this video with the
+# scroll, forwards and backwards, and a keyframe can be shown on its own
+# without decoding the frames before it. Without it, scrubbing stutters.
 
-# name width height mp4_crf webm_crf: these keep every file
-# under ~320 KB (the intro spans 90–316 KB); override with MP4_CRF / WEBM_CRF.
+# name width height mp4_crf webm_crf. All-keyframe files are several times
+# bigger than normal ones; tune with MP4_CRF / WEBM_CRF (aim for ~1-2 MB).
 SIZES=(
-  "desktop_1920x1080 1920 1080 ${MP4_CRF:-35} ${WEBM_CRF:-53}"
-  "tablet_landscape_2048x1536 2048 1536 ${MP4_CRF:-36} ${WEBM_CRF:-53}"  # largest frame: one notch more
-  "tablet_portrait_1536x2048 1536 2048 ${MP4_CRF:-35} ${WEBM_CRF:-53}"
-  "mobile_1080x1920 1080 1920 ${MP4_CRF:-35} ${WEBM_CRF:-53}"
+  "desktop_1920x1080 1920 1080 ${MP4_CRF:-30} ${WEBM_CRF:-53}"
+  "tablet_landscape_2048x1536 2048 1536 ${MP4_CRF:-31} ${WEBM_CRF:-53}"  # largest frame: one notch more
+  "tablet_portrait_1536x2048 1536 2048 ${MP4_CRF:-30} ${WEBM_CRF:-53}"
+  "mobile_1080x1920 1080 1920 ${MP4_CRF:-30} ${WEBM_CRF:-53}"
 )
 
 for entry in "${SIZES[@]}"; do
@@ -45,10 +46,10 @@ for entry in "${SIZES[@]}"; do
   fi
   echo "== $name: encoding"
   ffmpeg -v error -y -framerate 24 -i "$frames/f_%04d.png" "${COLOR[@]}" \
-    -force_key_frames "expr:eq(n,124)" -c:v libx264 -profile:v high -preset slow -crf "$mp4_crf" -movflags +faststart -an \
+    -g 1 -c:v libx264 -profile:v high -preset slow -crf "$mp4_crf" -movflags +faststart -an \
     "$OUT_DIR/outro_$name.mp4"
   ffmpeg -v error -y -framerate 24 -i "$frames/f_%04d.png" "${COLOR[@]}" \
-    -force_key_frames "expr:eq(n,124)" -c:v libvpx-vp9 -profile:v 0 -b:v 0 -crf "$webm_crf" -row-mt 1 -deadline good -cpu-used 1 -an \
+    -g 1 -c:v libvpx-vp9 -profile:v 0 -b:v 0 -crf "$webm_crf" -row-mt 1 -deadline good -cpu-used 1 -an \
     "$OUT_DIR/outro_$name.webm"
 done
 ls -la "$OUT_DIR"
